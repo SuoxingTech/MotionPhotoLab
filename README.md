@@ -88,6 +88,7 @@ The library keeps a small public surface:
 - `MotionPhotoComposer.compose(context, imageUri, videoUri)`
 - `MotionPhotoComposer.saveToGallery(context, composeResult)`
 - `MotionPhotoParser.parse(context, sourceUri)`
+- `MotionPhotoParser.isMotionPhoto(cursor)`
 
 Public models are defined in `motionphoto/src/main/java/dev/suoxing/motionphoto/MotionPhotoModels.kt`.
 
@@ -103,6 +104,27 @@ val composeResult = MotionPhotoComposer.compose(
 val galleryUri = MotionPhotoComposer.saveToGallery(context, composeResult)
 
 val parseResult = MotionPhotoParser.parse(context, galleryUri)
+```
+
+Check a MediaStore query row through indexed XMP metadata on API 30+:
+
+```kotlin
+val projection = arrayOf(
+    MediaStore.Images.Media._ID,
+    MediaStore.MediaColumns.XMP,
+)
+
+context.contentResolver.query(
+    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+    projection,
+    null,
+    null,
+    null,
+)?.use { cursor ->
+    while (cursor.moveToNext()) {
+        val isMotionPhoto = MotionPhotoParser.isMotionPhoto(cursor)
+    }
+}
 ```
 
 ## Internal Design

@@ -47,6 +47,38 @@ internal fun looksLikeMotionPhotoXmp(xmp: String): Boolean {
         }.getOrDefault(false)
 }
 
+internal fun isMotionPhotoXmp(xmp: String): Boolean {
+    if (
+        motionPhotoFlagPattern.containsMatchIn(xmp) ||
+        microVideoOffsetPattern.containsMatchIn(xmp) ||
+        motionPhotoItemPattern.containsMatchIn(xmp)
+    ) {
+        return true
+    }
+
+    return runCatching {
+        val summary = parseMotionPhotoXmp(xmp)
+        summary.motionPhotoFlag == 1 ||
+            (summary.microVideoOffset ?: 0) > 0 ||
+            summary.items.any { item ->
+                item.semantic.equals("MotionPhoto", ignoreCase = true)
+            }
+    }.getOrDefault(false)
+}
+
+private val motionPhotoFlagPattern = Regex(
+    pattern = """(?:GCamera:|Camera:)?MotionPhoto\s*=\s*["']1["']""",
+)
+
+private val microVideoOffsetPattern = Regex(
+    pattern = """(?:GCamera:|Camera:)?MicroVideoOffset\s*=\s*["'][1-9]\d*["']""",
+)
+
+private val motionPhotoItemPattern = Regex(
+    pattern = """(?:Item:)?(?:Semantic|ItemSemantic)\s*=\s*["']MotionPhoto["']""",
+    option = RegexOption.IGNORE_CASE,
+)
+
 internal fun looksLikeUltraHdrXmp(xmp: String): Boolean {
     return runCatching {
         val summary = parseContainerXmp(xmp)
@@ -66,7 +98,7 @@ internal fun parseContainerXmp(xmp: String): ContainerXmpSummary {
             for (index in 0 until parser.attributeCount) {
                 if (
                     hdrgmVersion == null &&
-                    parser.getAttributeName(index) == "Version" &&
+                    parser.getAttributeLocalName(index) == "Version" &&
                     parser.getAttributeNamespace(index) == HDRGM_NAMESPACE
                 ) {
                     hdrgmVersion = parser.getAttributeValue(index)
@@ -126,9 +158,13 @@ internal fun newXmpPullParser(xmp: String): XmlPullParser {
 internal fun XmlPullParser.collectAttributes(): Map<String, String> {
     return buildMap {
         for (index in 0 until attributeCount) {
-            put(getAttributeName(index), getAttributeValue(index))
+            put(getAttributeLocalName(index), getAttributeValue(index))
         }
     }
+}
+
+private fun XmlPullParser.getAttributeLocalName(index: Int): String {
+    return getAttributeName(index).substringAfter(':')
 }
 
 internal fun Map<String, String>.toContainerItemOrNull(): ContainerItem? {
